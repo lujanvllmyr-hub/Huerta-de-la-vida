@@ -42,15 +42,38 @@ class EntidadBase(ABC):
         self.vy = float(vy)
         self.g = float(g)
         self.hitbox = pygame.Rect(round(self.x), round(self.y), ancho, alto)
-        self._teclas_pulsadas: set[int] = set()
+        self._teclas_pulsadas: dict[int, int] = {}
+        self._contador_pulsaciones = 0
 
     def procesar_eventos(self, eventos: Iterable[pygame.event.Event]) -> None:
-        """Guarda el estado de las teclas direccionales recibidas."""
+        """Guarda el estado y orden de pulsación de las teclas direccionales."""
         for evento in eventos:
             if evento.type == pygame.KEYDOWN and evento.key in self.TECLAS_MOVIMIENTO:
-                self._teclas_pulsadas.add(evento.key)
+                if evento.key not in self._teclas_pulsadas:
+                    self._contador_pulsaciones += 1
+                    self._teclas_pulsadas[evento.key] = self._contador_pulsaciones
             elif evento.type == pygame.KEYUP and evento.key in self.TECLAS_MOVIMIENTO:
-                self._teclas_pulsadas.discard(evento.key)
+                self._teclas_pulsadas.pop(evento.key, None)
+
+    def _direccion_eje(
+        self,
+        teclas_negativas: tuple[int, ...],
+        teclas_positivas: tuple[int, ...],
+    ) -> int:
+        """Elige la dirección de la tecla activa pulsada más recientemente."""
+        teclas_activas = tuple(
+            tecla
+            for tecla in teclas_negativas + teclas_positivas
+            if tecla in self._teclas_pulsadas
+        )
+        if not teclas_activas:
+            return 0
+
+        tecla_mas_reciente = max(
+            teclas_activas,
+            key=self._teclas_pulsadas.__getitem__,
+        )
+        return -1 if tecla_mas_reciente in teclas_negativas else 1
 
     @abstractmethod
     def actualizar(
@@ -63,15 +86,17 @@ class EntidadBase(ABC):
         if not isfinite(dt) or dt < 0:
             raise ValueError("dt debe ser un número finito mayor o igual a cero.")
 
-        izquierda = any(tecla in self._teclas_pulsadas for tecla in self.TECLAS_IZQUIERDA)
-        derecha = any(tecla in self._teclas_pulsadas for tecla in self.TECLAS_DERECHA)
-        self.vx = (int(derecha) - int(izquierda)) * self.VELOCIDAD_CONTROL
+        self.vx = (
+            self._direccion_eje(self.TECLAS_IZQUIERDA, self.TECLAS_DERECHA)
+            * self.VELOCIDAD_CONTROL
+        )
 
         teclas_verticales = self.TECLAS_ARRIBA + self.TECLAS_ABAJO
         if any(tecla in self._teclas_pulsadas for tecla in teclas_verticales):
-            arriba = any(tecla in self._teclas_pulsadas for tecla in self.TECLAS_ARRIBA)
-            abajo = any(tecla in self._teclas_pulsadas for tecla in self.TECLAS_ABAJO)
-            self.vy = (int(abajo) - int(arriba)) * self.VELOCIDAD_CONTROL
+            self.vy = (
+                self._direccion_eje(self.TECLAS_ARRIBA, self.TECLAS_ABAJO)
+                * self.VELOCIDAD_CONTROL
+            )
 
         self.vy += self.g * dt
         self.resolver_colisiones_aabb(dt, solidos, limites)
@@ -180,3 +205,18 @@ class EntidadBase(ABC):
 
     def _solapa_vertical(self, solido: pygame.Rect) -> bool:
         return self.y < solido.bottom and self.y + self.hitbox.height > solido.top
+
+
+class Planta:
+    """Estado educativo de una planta que necesita agua."""
+
+    def __init__(self) -> None:
+        self.necesita_agua = True
+
+    def regar(self) -> bool:
+        """Riega la planta una vez y devuelve si cambió su estado."""
+        if not self.necesita_agua:
+            return False
+
+        self.necesita_agua = False
+        return True

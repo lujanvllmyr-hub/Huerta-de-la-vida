@@ -7,10 +7,10 @@ from collections.abc import Callable, Iterable
 import pygame
 
 if __package__:
-    from .entidades import EntidadBase
+    from .entidades import EntidadBase, Planta
     from .gestor_escenas import EscenaBase, GestorEscenas
 else:
-    from entidades import EntidadBase
+    from entidades import EntidadBase, Planta
     from gestor_escenas import EscenaBase, GestorEscenas
 
 ESTADO_MENU = "menu"
@@ -68,6 +68,10 @@ class EscenaNivel1(EscenaBase):
 
     ANCHO_JUGADOR = 68
     ALTO_JUGADOR = 148
+    TECLA_REGAR = pygame.K_e
+    RADIO_INTERACCION = 125.0
+    FILAS_PLANTAS = 2
+    COLUMNAS_PLANTAS = 4
 
     def __init__(self) -> None:
         self._jugador = _Jugador(
@@ -76,20 +80,29 @@ class EscenaNivel1(EscenaBase):
             self.ANCHO_JUGADOR,
             self.ALTO_JUGADOR,
         )
+        self._fuente_instruccion = pygame.font.Font(None, 20)
+        self._plantas = [
+            Planta()
+            for _ in range(self.FILAS_PLANTAS * self.COLUMNAS_PLANTAS)
+        ]
         self._ancho_pantalla = 960
         self._alto_pantalla = 540
         self.limites_pantalla = pygame.Rect(0, 0, self._ancho_pantalla, self._alto_pantalla)
-        self.objetos_estaticos = self._crear_objetos_estaticos(
+        self._suelo, self._cantero = self._crear_geometria_escena(
             self._ancho_pantalla,
             self._alto_pantalla,
         )
         self._escala_escena = 1.0
 
     def procesar_eventos(self, eventos: Iterable[pygame.event.Event]) -> None:
+        eventos = tuple(eventos)
         self._jugador.procesar_eventos(eventos)
+        for evento in eventos:
+            if evento.type == pygame.KEYDOWN and evento.key == self.TECLA_REGAR:
+                self._regar_planta_cercana()
 
     def actualizar(self, dt: float) -> None:
-        self._jugador.actualizar(dt, self.objetos_estaticos, self.limites_pantalla)
+        self._jugador.actualizar(dt, (self._suelo,), self.limites_pantalla)
 
     def dibujar(self, pantalla: pygame.Surface) -> None:
         ancho, alto = pantalla.get_size()
@@ -98,7 +111,7 @@ class EscenaNivel1(EscenaBase):
             self._ancho_pantalla = ancho
             self._alto_pantalla = alto
             self.limites_pantalla = pygame.Rect(0, 0, ancho, alto)
-            self.objetos_estaticos = self._crear_objetos_estaticos(ancho, alto)
+            self._suelo, self._cantero = self._crear_geometria_escena(ancho, alto)
         self._escala_escena = alto / 540
 
         pantalla.fill((156, 211, 235))
@@ -108,6 +121,7 @@ class EscenaNivel1(EscenaBase):
             (int(ancho * 0.84), int(alto * 0.17)),
             int(alto * 0.07),
         )
+        self._dibujar_instruccion(pantalla)
         pygame.draw.rect(pantalla, (112, 177, 91), (0, linea_suelo, ancho, alto - linea_suelo))
 
         self._dibujar_cantero(pantalla, alto)
@@ -118,7 +132,19 @@ class EscenaNivel1(EscenaBase):
             alto,
         )
 
-    def _crear_objetos_estaticos(self, ancho: int, alto: int) -> list[pygame.Rect]:
+    def _dibujar_instruccion(self, pantalla: pygame.Surface) -> None:
+        texto = self._fuente_instruccion.render(
+            "Presiona la tecla E cerca de una planta para regarla",
+            True,
+            (38, 72, 39),
+        )
+        pantalla.blit(texto, (12, 12))
+
+    def _crear_geometria_escena(
+        self,
+        ancho: int,
+        alto: int,
+    ) -> tuple[pygame.Rect, pygame.Rect]:
         y_suelo = round(alto * 0.78)
         cantero = pygame.Rect(
             round(ancho * 0.49),
@@ -127,7 +153,7 @@ class EscenaNivel1(EscenaBase):
             max(1, round(alto * 0.25)),
         )
         suelo = pygame.Rect(0, y_suelo, ancho, max(1, alto - y_suelo))
-        return [suelo, cantero]
+        return suelo, cantero
 
     def _dibujar_jardinero(self, pantalla: pygame.Surface, x: int, y: int, alto: int) -> None:
         escala = alto / 540
@@ -187,19 +213,38 @@ class EscenaNivel1(EscenaBase):
 
     def _dibujar_cantero(self, pantalla: pygame.Surface, alto: int) -> None:
         escala = alto / 540
-        cantero = self.objetos_estaticos[1]
 
         pygame.draw.rect(
             pantalla,
             (130, 82, 52),
-            cantero,
+            self._cantero,
         )
 
-        for fila in range(2):
-            centro_y = cantero.y + int((fila + 0.65) * cantero.height / 2)
-            for columna in range(4):
-                centro_x = cantero.x + int((columna + 0.5) * cantero.width / 4)
-                self._dibujar_planta(pantalla, centro_x, centro_y, escala, fila + columna)
+        for indice, (planta, (centro_x, centro_y)) in enumerate(
+            zip(self._plantas, self._posiciones_plantas())
+        ):
+            fila, columna = divmod(indice, self.COLUMNAS_PLANTAS)
+            self._dibujar_planta(
+                pantalla,
+                centro_x,
+                centro_y,
+                escala,
+                fila + columna,
+                planta.necesita_agua,
+            )
+
+    def _posiciones_plantas(self) -> list[tuple[int, int]]:
+        cantero = self._cantero
+        return [
+            (
+                cantero.x
+                + int((columna + 0.5) * cantero.width / self.COLUMNAS_PLANTAS),
+                cantero.y
+                + int((fila + 0.65) * cantero.height / self.FILAS_PLANTAS),
+            )
+            for fila in range(self.FILAS_PLANTAS)
+            for columna in range(self.COLUMNAS_PLANTAS)
+        ]
 
     def _dibujar_planta(
         self,
@@ -208,35 +253,87 @@ class EscenaNivel1(EscenaBase):
         y: int,
         escala: float,
         variacion: int,
+        necesita_agua: bool,
     ) -> None:
         def escalar(valor: float) -> int:
             return int(valor * escala)
 
-        verde = (55, 126, 61)
+        color_tallo = (130, 111, 63) if necesita_agua else (55, 126, 61)
+        color_hojas = (174, 151, 77) if necesita_agua else (78, 159, 73)
         pygame.draw.line(
             pantalla,
-            verde,
+            color_tallo,
             (x, y + escalar(14)),
             (x, y - escalar(15)),
             max(1, escalar(4)),
         )
         pygame.draw.ellipse(
             pantalla,
-            (78, 159, 73),
+            color_hojas,
             (x - escalar(17), y - escalar(7), escalar(18), escalar(9)),
         )
         pygame.draw.ellipse(
             pantalla,
-            (78, 159, 73),
+            color_hojas,
             (x, y - escalar(13), escalar(18), escalar(9)),
         )
-        color_fruto = (218, 73, 55) if variacion % 2 == 0 else (245, 180, 51)
-        pygame.draw.circle(
+        if necesita_agua:
+            self._dibujar_gota(pantalla, x + escalar(18), y - escalar(31), escala)
+        else:
+            color_fruto = (218, 73, 55) if variacion % 2 == 0 else (245, 180, 51)
+            pygame.draw.circle(
+                pantalla,
+                color_fruto,
+                (x, y - escalar(2)),
+                max(1, escalar(7)),
+            )
+
+    def _dibujar_gota(
+        self,
+        pantalla: pygame.Surface,
+        x: int,
+        y: int,
+        escala: float,
+    ) -> None:
+        radio = max(1, int(5 * escala))
+        pygame.draw.circle(pantalla, (54, 158, 220), (x, y), radio)
+        pygame.draw.polygon(
             pantalla,
-            color_fruto,
-            (x, y - escalar(2)),
-            max(1, escalar(7)),
+            (54, 158, 220),
+            (
+                (x, y - radio * 2),
+                (x - radio, y),
+                (x + radio, y),
+            ),
         )
+
+    def _regar_planta_cercana(self) -> bool:
+        """Riega la planta seca más cercana dentro del alcance del jardinero."""
+        escala = self._alto_pantalla / 540
+        radio_interaccion = self.RADIO_INTERACCION * escala
+        planta_cercana: Planta | None = None
+        distancia_cercana = radio_interaccion
+
+        for planta, (planta_x, planta_y) in zip(
+            self._plantas,
+            self._posiciones_plantas(),
+        ):
+            if not planta.necesita_agua:
+                continue
+
+            distancia = self._distancia_al_jardinero(planta_x, planta_y)
+            if distancia <= distancia_cercana:
+                planta_cercana = planta
+                distancia_cercana = distancia
+
+        return planta_cercana.regar() if planta_cercana is not None else False
+
+    def _distancia_al_jardinero(self, x: int, y: int) -> float:
+        """Mide desde el punto de la planta hasta el borde más cercano del jardinero."""
+        hitbox = self._jugador.hitbox
+        punto_x = max(hitbox.left, min(x, hitbox.right))
+        punto_y = max(hitbox.top, min(y, hitbox.bottom))
+        return pygame.Vector2(x - punto_x, y - punto_y).length()
 
 
 def crear_gestor_escenas() -> GestorEscenas:
