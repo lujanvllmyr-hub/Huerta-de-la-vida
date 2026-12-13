@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
-from math import isfinite
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from math import cos, isfinite, pi, sin, sqrt
 
 import pygame
 
@@ -210,13 +211,386 @@ class EntidadBase(ABC):
 class Planta:
     """Estado educativo de una planta que necesita agua."""
 
-    def __init__(self) -> None:
-        self.necesita_agua = True
+    def __init__(self, necesita_agua: bool = True) -> None:
+        self.necesita_agua = necesita_agua
+        self.marchita = False
 
     def regar(self) -> bool:
-        """Riega la planta una vez y devuelve si cambió su estado."""
-        if not self.necesita_agua:
+        """Riega o recupera la planta y devuelve si cambió su estado."""
+        if not self.necesita_agua and not self.marchita:
             return False
 
         self.necesita_agua = False
+        self.marchita = False
         return True
+
+    def comer(self) -> None:
+        """Marca la planta como marchita después de que una plaga la alcance."""
+        self.necesita_agua = True
+        self.marchita = True
+
+
+ObjetivoEnemigo = tuple[int, tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class _ContextoEnemigo:
+    hitbox_jugador: pygame.Rect
+    objetivos: Sequence[ObjetivoEnemigo]
+
+
+def calcular_distancia_euclidiana(
+    hitbox_enemigo: pygame.Rect,
+    hitbox_jugador: pygame.Rect,
+) -> float:
+    """Calcula la distancia entre los centros de dos hitboxes."""
+    x1, y1 = hitbox_enemigo.center
+    x2, y2 = hitbox_jugador.center
+    return sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
+
+
+ComportamientoEnemigo = Callable[
+    [float, _ContextoEnemigo],
+    int | None,
+]
+
+
+class Enemigo:
+    """Enemigo con estados de patrulla, persecución y ataque."""
+
+    PATRULLA = "PATRULLA"
+    PERSECUCION = "PERSECUCION"
+    ATAQUE = "ATAQUE"
+    DISTANCIA_PERSECUCION = 300.0
+    DISTANCIA_ATAQUE = 50.0
+    DURACION_COOLDOWN_ATAQUE = 2.0
+    EPSILON_COOLDOWN = 1e-9
+    ANCHO_HITBOX = 28
+    ALTO_HITBOX = 28
+    ANCHO_ATTACKBOX = 44
+    ALTO_ATTACKBOX = 44
+    RADIO_MORDIDA = 17.0
+    RADIO_PATRULLA_X = 20.0
+    RADIO_PATRULLA_Y = 12.0
+
+    def __init__(self, x: float, y: float, velocidad: float = 42.0) -> None:
+        if not isfinite(velocidad) or velocidad <= 0:
+            raise ValueError("La velocidad del enemigo debe ser positiva y finita.")
+
+        self.posicion = pygame.Vector2(x, y)
+        self.velocidad = velocidad
+        self.hitbox = pygame.Rect(0, 0, self.ANCHO_HITBOX, self.ALTO_HITBOX)
+        self._sincronizar_hitbox()
+        self.objetivo: int | None = None
+        self.animacion = 0.0
+        self.cooldown_ataque = 0.0
+        self.attackbox_enemigo: pygame.Rect | None = None
+        self.estado = self.PATRULLA
+        self._centro_patrulla = self.posicion.copy()
+        self.comportamientos: dict[str, ComportamientoEnemigo] = {
+            self.PATRULLA: self._patrullar,
+            self.PERSECUCION: self._perseguir,
+            self.ATAQUE: self._atacar,
+        }
+
+    def actualizar(
+        self,
+        dt: float,
+        hitbox_jugador: pygame.Rect,
+        objetivos: Sequence[ObjetivoEnemigo] = (),
+    ) -> int | None:
+        """Ejecuta el comportamiento asociado al estado actual."""
+        if not isfinite(dt) or dt < 0:
+            raise ValueError("dt debe ser un número finito mayor o igual a cero.")
+
+        self.cooldown_ataque = max(0.0, self.cooldown_ataque - dt)
+        if self.cooldown_ataque <= self.EPSILON_COOLDOWN:
+            self.cooldown_ataque = 0.0
+        self.attackbox_enemigo = None
+        comportamiento = self.comportamientos.get(self.estado)
+        if comportamiento is None:
+            raise ValueError(f"Estado de enemigo desconocido: {self.estado!r}.")
+        contexto = _ContextoEnemigo(hitbox_jugador, objetivos)
+        return comportamiento(dt, contexto)
+
+    def _sincronizar_hitbox(self) -> None:
+        self.hitbox.center = (round(self.posicion.x), round(self.posicion.y))
+
+    def _patrullar(
+        self,
+        dt: float,
+        contexto: _ContextoEnemigo,
+    ) -> int | None:
+        distancia = calcular_distancia_euclidiana(
+            self.hitbox,
+            contexto.hitbox_jugador,
+        )
+        if distancia <= self.DISTANCIA_PERSECUCION:
+            self.estado = self.PERSECUCION
+            return None
+
+        self.animacion += dt
+        self.posicion.x = (
+            self._centro_patrulla.x
+            + cos(self.animacion) * self.RADIO_PATRULLA_X
+        )
+        self.posicion.y = (
+            self._centro_patrulla.y
+            + sin(self.animacion) * self.RADIO_PATRULLA_Y
+        )
+        self._sincronizar_hitbox()
+        return None
+
+    def _perseguir(
+        self,
+        dt: float,
+        contexto: _ContextoEnemigo,
+    ) -> int | None:
+        distancia_jugador = calcular_distancia_euclidiana(
+            self.hitbox,
+            contexto.hitbox_jugador,
+        )
+        if distancia_jugador > self.DISTANCIA_PERSECUCION:
+            self.objetivo = None
+            self.estado = self.PATRULLA
+            return None
+
+        if (
+            distancia_jugador <= self.DISTANCIA_ATAQUE
+            and self.cooldown_ataque <= 0
+        ):
+            self.objetivo = None
+            self.estado = self.ATAQUE
+            return None
+
+        if not contexto.objetivos:
+            self.objetivo = None
+            return None
+
+        indice, (x, y) = min(
+            contexto.objetivos,
+            key=lambda objetivo: self.posicion.distance_squared_to(objetivo[1]),
+        )
+        self.objetivo = indice
+        destino = pygame.Vector2(x, y)
+        diferencia = destino - self.posicion
+        distancia = diferencia.length()
+        if distancia <= self.RADIO_MORDIDA:
+            if self.cooldown_ataque <= 0:
+                self.estado = self.ATAQUE
+            return None
+
+        desplazamiento = min(distancia - self.RADIO_MORDIDA, self.velocidad * dt)
+        if desplazamiento > 0:
+            self.posicion += diferencia * (desplazamiento / distancia)
+            self._sincronizar_hitbox()
+        self.animacion += dt
+        return None
+
+    def _atacar(
+        self,
+        dt: float,
+        contexto: _ContextoEnemigo,
+    ) -> int | None:
+        self.animacion += dt
+        self.attackbox_enemigo = pygame.Rect(
+            0,
+            0,
+            self.ANCHO_ATTACKBOX,
+            self.ALTO_ATTACKBOX,
+        )
+        self.attackbox_enemigo.center = self.hitbox.center
+        self.cooldown_ataque = self.DURACION_COOLDOWN_ATAQUE
+
+        self.estado = self.PERSECUCION
+        indice_atacado = None
+        if self.objetivo is not None:
+            objetivo = next(
+                (
+                    objetivo
+                    for objetivo in contexto.objetivos
+                    if objetivo[0] == self.objetivo
+                ),
+                None,
+            )
+            if (
+                objetivo is not None
+                and self.attackbox_enemigo.collidepoint(objetivo[1])
+            ):
+                indice_atacado = objetivo[0]
+
+        self.objetivo = None
+        return indice_atacado
+
+
+class Plaga(Enemigo):
+    """Enemigo tipo plaga, conservado para la escena actual."""
+
+
+class Mariposa:
+    """Mariposa decorativa que vuela suavemente dentro de la huerta."""
+
+    DURACION_EN_HUERTA = 8.0
+    VELOCIDAD_ANGULAR_SALIDA = 2 * pi
+    VELOCIDAD_RADIAL_SALIDA = 22.0
+    VELOCIDAD_DERIVA_SALIDA = 180.0
+    RADIO_MAXIMO_SALIDA = 38.0
+    DURACION_CIRCULO_ANTES_DE_SALIR = 1.0
+
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        fase: float = 0.0,
+        velocidad: float = 48.0,
+    ) -> None:
+        if not isfinite(fase):
+            raise ValueError("La fase de la mariposa debe ser finita.")
+        if not isfinite(velocidad) or velocidad <= 0:
+            raise ValueError("La velocidad de la mariposa debe ser positiva y finita.")
+
+        self.posicion = pygame.Vector2(x, y)
+        self.fase = fase
+        self.velocidad = velocidad
+        self.animacion = 0.0
+        self.tiempo_en_huerta = 0.0
+        self.saliendo = False
+        self._direccion_salida = 0
+        self._centro_espiral = pygame.Vector2(x, y)
+        self._tiempo_salida = 0.0
+        self._angulo_salida = fase
+
+    def actualizar(
+        self,
+        dt: float,
+        limites_huerta: pygame.Rect,
+        limites_pantalla: pygame.Rect,
+    ) -> bool:
+        """Vuela ocho segundos en la huerta y luego sale por un lateral."""
+        if not isfinite(dt) or dt < 0:
+            raise ValueError("dt debe ser un número finito mayor o igual a cero.")
+
+        self.animacion += dt
+        if not self.saliendo:
+            self.tiempo_en_huerta += dt
+            if self.tiempo_en_huerta >= self.DURACION_EN_HUERTA - 1e-9:
+                self.tiempo_en_huerta = self.DURACION_EN_HUERTA
+                self.saliendo = True
+                self._direccion_salida = (
+                    -1 if self.posicion.x < limites_huerta.centerx else 1
+                )
+                self._centro_espiral = self.posicion.copy()
+
+        if self.saliendo:
+            self._tiempo_salida += dt
+            self._angulo_salida += self.VELOCIDAD_ANGULAR_SALIDA * dt
+            radio = min(
+                self.RADIO_MAXIMO_SALIDA,
+                self.VELOCIDAD_RADIAL_SALIDA * self._tiempo_salida,
+            )
+            tiempo_hacia_borde = max(
+                0.0,
+                self._tiempo_salida - self.DURACION_CIRCULO_ANTES_DE_SALIR,
+            )
+            self.posicion.x = (
+                self._centro_espiral.x
+                + self._direccion_salida
+                * self.VELOCIDAD_DERIVA_SALIDA
+                * tiempo_hacia_borde
+                + cos(self._angulo_salida) * radio
+            )
+            posicion_y = (
+                self._centro_espiral.y + sin(self._angulo_salida) * radio
+            )
+            margen_vertical = min(radio, limites_pantalla.height / 2)
+            self.posicion.y = max(
+                limites_pantalla.top + margen_vertical,
+                min(posicion_y, limites_pantalla.bottom - margen_vertical),
+            )
+            return (
+                limites_pantalla.left
+                <= self.posicion.x
+                <= limites_pantalla.right
+                and limites_pantalla.top
+                <= self.posicion.y
+                <= limites_pantalla.bottom
+            )
+
+        direccion = pygame.Vector2(
+            cos(self.animacion * 0.9 + self.fase),
+            sin(self.animacion * 1.3 + self.fase) * 0.65,
+        )
+        self.posicion += direccion * self.velocidad * dt
+
+        if self.posicion.x < limites_huerta.left or self.posicion.x > limites_huerta.right:
+            self.posicion.x = max(
+                limites_huerta.left,
+                min(self.posicion.x, limites_huerta.right),
+            )
+            self.fase = pi - self.fase
+        if self.posicion.y < limites_huerta.top or self.posicion.y > limites_huerta.bottom:
+            self.posicion.y = max(
+                limites_huerta.top,
+                min(self.posicion.y, limites_huerta.bottom),
+            )
+            self.fase = -self.fase
+        return True
+
+
+class Pajaro:
+    """Ave que merodea y se aleja del area protegida por el espantapajaros."""
+
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        fase: float = 0.0,
+        velocidad: float = 68.0,
+    ) -> None:
+        if not isfinite(fase):
+            raise ValueError("La fase del pajaro debe ser finita.")
+        if not isfinite(velocidad) or velocidad <= 0:
+            raise ValueError("La velocidad del pajaro debe ser positiva y finita.")
+
+        self.posicion = pygame.Vector2(x, y)
+        self.fase = fase
+        self.velocidad = velocidad
+        self.animacion = 0.0
+
+    def actualizar(
+        self,
+        dt: float,
+        limites: pygame.Rect,
+        zona_protegida: pygame.Rect,
+        espantapajaros: tuple[int, int],
+    ) -> None:
+        """Vuela alrededor del jardin y evita entrar en los cultivos protegidos."""
+        if not isfinite(dt) or dt < 0:
+            raise ValueError("dt debe ser un número finito mayor o igual a cero.")
+
+        self.animacion += dt
+        if zona_protegida.collidepoint(self.posicion):
+            distancias_borde = (
+                (self.posicion.x - zona_protegida.left, pygame.Vector2(-1, 0)),
+                (zona_protegida.right - self.posicion.x, pygame.Vector2(1, 0)),
+                (self.posicion.y - zona_protegida.top, pygame.Vector2(0, -1)),
+                (zona_protegida.bottom - self.posicion.y, pygame.Vector2(0, 1)),
+            )
+            direccion = min(distancias_borde, key=lambda borde: borde[0])[1]
+            repulsion = self.posicion - pygame.Vector2(espantapajaros)
+            if repulsion.length_squared() > 0:
+                direccion += repulsion.normalize() * 0.15
+            direccion.normalize_ip()
+        else:
+            direccion = pygame.Vector2(
+                cos(self.animacion * 0.55 + self.fase),
+                sin(self.animacion * 0.8 + self.fase) * 0.45,
+            ).normalize()
+
+        self.posicion += direccion * self.velocidad * dt
+        if self.posicion.x < limites.left or self.posicion.x > limites.right:
+            self.posicion.x = max(limites.left, min(self.posicion.x, limites.right))
+            self.fase = pi - self.fase
+        if self.posicion.y < limites.top or self.posicion.y > limites.bottom:
+            self.posicion.y = max(limites.top, min(self.posicion.y, limites.bottom))
+            self.fase = -self.fase
