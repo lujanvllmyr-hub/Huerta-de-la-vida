@@ -38,6 +38,37 @@ ESTADO_MENU = "menu"
 ESTADO_NIVEL_1 = "nivel_1"
 
 VERDE_OSCURO = (36, 74, 47)
+TEXTO_INSTRUCCION_JABON = "F: usa jabón para convertir plagas en mariposas"
+
+
+def _dibujar_flor(
+    pantalla: pygame.Surface,
+    x: int,
+    base_y: int,
+    escala: float,
+    color: tuple[int, int, int],
+) -> None:
+    centro_y = base_y - round(14 * escala)
+    pygame.draw.line(
+        pantalla,
+        (49, 126, 62),
+        (x, centro_y + round(5 * escala)),
+        (x, base_y + round(10 * escala)),
+        max(1, round(2 * escala)),
+    )
+    for dx, dy in ((0, -5), (5, 0), (0, 5), (-5, 0)):
+        pygame.draw.circle(
+            pantalla,
+            color,
+            (x + round(dx * escala), centro_y + round(dy * escala)),
+            max(2, round(4 * escala)),
+        )
+    pygame.draw.circle(
+        pantalla,
+        (255, 239, 157),
+        (x, centro_y),
+        max(2, round(2 * escala)),
+    )
 
 
 class EscenaMenu(EscenaBase):
@@ -49,7 +80,6 @@ class EscenaMenu(EscenaBase):
         self._al_comenzar = al_comenzar
         self._fuente_titulo = pygame.font.Font(None, 68)
         self._fuente_subtitulo = pygame.font.Font(None, 28)
-        self._fuente_texto = pygame.font.Font(None, 23)
         self._ancho = 960
         self._alto = 540
         self._boton_iniciar = pygame.Rect(355, 367, 250, 65)
@@ -73,6 +103,8 @@ class EscenaMenu(EscenaBase):
         pantalla.fill((142, 211, 224))
         pygame.draw.rect(pantalla, (115, 184, 99), (0, self._alto * 0.59, self._ancho, self._alto))
         self._dibujar_follaje(pantalla)
+        self._dibujar_espantapajaros(pantalla)
+        self._dibujar_flores(pantalla)
 
         titulo = self._fuente_titulo.render("HUERTA DE LA VIDA", True, VERDE_OSCURO)
         pantalla.blit(titulo, titulo.get_rect(center=(self._ancho // 2, int(self._alto * 0.16))))
@@ -81,27 +113,9 @@ class EscenaMenu(EscenaBase):
         )
         pantalla.blit(subtitulo, subtitulo.get_rect(center=(self._ancho // 2, int(self._alto * 0.25))))
 
-        panel = pygame.Rect(
-            int(self._ancho * 0.19),
-            int(self._alto * 0.34),
-            int(self._ancho * 0.62),
-            int(self._alto * 0.26),
-        )
-        pygame.draw.rect(pantalla, (50, 93, 59), panel.move(0, 5), border_radius=18)
-        pygame.draw.rect(pantalla, (250, 241, 199), panel, border_radius=18)
-        instrucciones = (
-            "Flechas o WASD: mover al jardinero",
-            "E: regar plantas secas o recuperar las marchitas",
-            "F: transformar plagas verdes en mariposas",
-            "El espantapájaros protege los cultivos de los pájaros",
-        )
-        for indice, linea in enumerate(instrucciones):
-            texto = self._fuente_texto.render(linea, True, VERDE_OSCURO)
-            pantalla.blit(texto, texto.get_rect(center=(self._ancho // 2, panel.y + 34 + indice * 32)))
-
         boton = self._boton_iniciar = pygame.Rect(
             int(self._ancho * 0.37),
-            int(self._alto * 0.68),
+            int(self._alto * 0.47),
             int(self._ancho * 0.26),
             int(self._alto * 0.12),
         )
@@ -128,6 +142,67 @@ class EscenaMenu(EscenaBase):
             (int(self._ancho * 0.86), int(self._alto * 0.12)),
             radio_sol,
         )
+
+    def _dibujar_espantapajaros(self, pantalla: pygame.Surface) -> None:
+        escala = self._alto / 540
+        x = round(self._ancho * 0.1)
+        base_y = round(self._alto * 0.88)
+
+        def escalar(valor: int) -> int:
+            return max(1, round(valor * escala))
+
+        pygame.draw.line(
+            pantalla,
+            (112, 72, 43),
+            (x, base_y - escalar(54)),
+            (x, base_y),
+            escalar(6),
+        )
+        pygame.draw.line(
+            pantalla,
+            (139, 90, 50),
+            (x - escalar(25), base_y - escalar(43)),
+            (x + escalar(25), base_y - escalar(43)),
+            escalar(5),
+        )
+        pygame.draw.polygon(
+            pantalla,
+            (227, 128, 57),
+            (
+                (x - escalar(17), base_y - escalar(45)),
+                (x + escalar(17), base_y - escalar(45)),
+                (x + escalar(12), base_y - escalar(16)),
+                (x, base_y - escalar(10)),
+                (x - escalar(12), base_y - escalar(16)),
+            ),
+        )
+        pygame.draw.circle(
+            pantalla,
+            (238, 190, 126),
+            (x, base_y - escalar(61)),
+            escalar(11),
+        )
+        pygame.draw.ellipse(
+            pantalla,
+            (87, 57, 39),
+            (x - escalar(18), base_y - escalar(75), escalar(36), escalar(8)),
+        )
+        pygame.draw.rect(
+            pantalla,
+            (112, 72, 43),
+            (x - escalar(9), base_y - escalar(83), escalar(18), escalar(10)),
+        )
+
+    def _dibujar_flores(self, pantalla: pygame.Surface) -> None:
+        escala = self._alto / 540
+        base_y = round(self._alto * 0.89)
+        flores = (
+            (self._ancho * 0.2, (238, 105, 129)),
+            (self._ancho * 0.79, (255, 206, 75)),
+            (self._ancho * 0.91, (183, 135, 220)),
+        )
+        for posicion_x, color in flores:
+            _dibujar_flor(pantalla, round(posicion_x), base_y, escala, color)
 
 
 class _Jugador(EntidadBase):
@@ -175,6 +250,7 @@ class EscenaNivel1(EscenaBase):
     DURACION_CRECIMIENTO_FINAL = 2.5
     TECLAS_VOLVER_MENU = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_m)
     TECLA_REINICIAR = pygame.K_r
+    TECLA_PAUSA = pygame.K_ESCAPE
 
     def __init__(
         self,
@@ -189,6 +265,9 @@ class EscenaNivel1(EscenaBase):
         self._fuente_titulo_final = pygame.font.Font(None, 54)
         self._fuente_texto_final = pygame.font.Font(None, 28)
         self._fuente_boton_final = pygame.font.Font(None, 30)
+        self._fuente_titulo_pausa = pygame.font.Font(None, 54)
+        self._fuente_texto_pausa = pygame.font.Font(None, 27)
+        self._fuente_boton_pausa = pygame.font.Font(None, 28)
         self._emisor_particulas = EmisorParticulas()
         self.reiniciar()
 
@@ -224,6 +303,7 @@ class EscenaNivel1(EscenaBase):
         self._final_completado = False
         self._mensaje = "Cuida la huerta: riega y protege cada planta."
         self._tiempo_mensaje = 3.0
+        self._pausado = False
         self._ancho_pantalla = 960
         self._alto_pantalla = 540
         self.limites_pantalla = pygame.Rect(0, 0, self._ancho_pantalla, self._alto_pantalla)
@@ -234,6 +314,7 @@ class EscenaNivel1(EscenaBase):
         self._escala_escena = 1.0
         self._boton_volver_menu = pygame.Rect(0, 0, 1, 1)
         self._boton_reiniciar = pygame.Rect(0, 0, 1, 1)
+        self._boton_pausa = pygame.Rect(0, 0, 1, 1)
 
     def procesar_eventos(self, eventos: Iterable[pygame.event.Event]) -> None:
         if self._final_completado:
@@ -258,10 +339,46 @@ class EscenaNivel1(EscenaBase):
                         return
             return
 
+        eventos = tuple(eventos)
+        if self._pausado:
+            for evento in eventos:
+                if evento.type == pygame.KEYDOWN:
+                    if evento.key == self.TECLA_PAUSA:
+                        self._establecer_pausa(False)
+                        return
+                    if evento.key == self.TECLA_REINICIAR:
+                        self._reiniciar_desde_pausa()
+                        return
+                    if evento.key in self.TECLAS_VOLVER_MENU:
+                        self._volver_al_menu_desde_pausa()
+                        return
+                if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                    if self._boton_pausa.collidepoint(evento.pos):
+                        self._establecer_pausa(False)
+                        return
+                    if self._boton_volver_menu.collidepoint(evento.pos):
+                        self._volver_al_menu_desde_pausa()
+                        return
+                    if self._boton_reiniciar.collidepoint(evento.pos):
+                        self._reiniciar_desde_pausa()
+                        return
+            return
+
         if self._tiempo_transicion_final is not None:
             return
 
-        eventos = tuple(eventos)
+        for evento in eventos:
+            if evento.type == pygame.KEYDOWN and evento.key == self.TECLA_PAUSA:
+                self._establecer_pausa(True)
+                return
+            if (
+                evento.type == pygame.MOUSEBUTTONDOWN
+                and evento.button == 1
+                and self._boton_pausa.collidepoint(evento.pos)
+            ):
+                self._establecer_pausa(True)
+                return
+
         self._jugador.procesar_eventos(eventos)
         for evento in eventos:
             if evento.type == pygame.KEYDOWN:
@@ -271,6 +388,8 @@ class EscenaNivel1(EscenaBase):
                     self._usar_jabon_potasico()
 
     def actualizar(self, dt: float) -> None:
+        if self._pausado:
+            return
         self._emisor_particulas.actualizar(dt)
         if self._tiempo_transicion_final is not None:
             self._tiempo_transicion_final = min(
@@ -404,6 +523,7 @@ class EscenaNivel1(EscenaBase):
         )
 
         self._dibujar_cantero(pantalla, alto)
+        self._dibujar_flores_cesped(pantalla, ancho, alto)
         self._dibujar_pajaros(pantalla, alto)
         self._dibujar_mariposas(pantalla, alto)
         self._dibujar_espantapajaros(pantalla, alto)
@@ -425,6 +545,10 @@ class EscenaNivel1(EscenaBase):
             self._dibujar_pantalla_final(pantalla)
         else:
             self._dibujar_estado_huerta(pantalla)
+        if not self._final_completado and self._tiempo_transicion_final is None:
+            if self._pausado:
+                self._dibujar_pantalla_pausa(pantalla)
+            self._dibujar_boton_pausa(pantalla)
 
     def _dibujar_fondo(self, pantalla: pygame.Surface, ancho: int, alto: int) -> None:
         escala = alto / 540
@@ -485,6 +609,32 @@ class EscenaNivel1(EscenaBase):
             max(1, int(alto * 0.16)),
         )
         pantalla.blit(luz, (0, 0))
+
+    def _dibujar_flores_cesped(
+        self,
+        pantalla: pygame.Surface,
+        ancho: int,
+        alto: int,
+    ) -> None:
+        escala = alto / 540
+        flores = (
+            (0.045, 0.56, (238, 105, 129)),
+            (0.075, 0.67, (255, 206, 75)),
+            (0.045, 0.78, (183, 135, 220)),
+            (0.075, 0.89, (255, 150, 89)),
+            (0.955, 0.56, (183, 135, 220)),
+            (0.925, 0.67, (255, 150, 89)),
+            (0.955, 0.78, (255, 206, 75)),
+            (0.925, 0.89, (238, 105, 129)),
+        )
+        for factor_x, factor_y, color in flores:
+            _dibujar_flor(
+                pantalla,
+                round(ancho * factor_x),
+                round(alto * factor_y),
+                escala,
+                color,
+            )
 
     def _dibujar_cielo_nublado(
         self,
@@ -639,6 +789,134 @@ class EscenaNivel1(EscenaBase):
             texto_reiniciar.get_rect(center=self._boton_reiniciar.center),
         )
 
+    def _dibujar_pantalla_pausa(self, pantalla: pygame.Surface) -> None:
+        ancho, alto = pantalla.get_size()
+        sombra = pygame.Surface((ancho, alto), pygame.SRCALPHA)
+        sombra.fill((24, 43, 35, 155))
+        pantalla.blit(sombra, (0, 0))
+
+        panel = pygame.Rect(
+            round(ancho * 0.14),
+            round(alto * 0.24),
+            round(ancho * 0.72),
+            round(alto * 0.52),
+        )
+        pygame.draw.rect(pantalla, (42, 75, 58), panel.move(0, 6), border_radius=22)
+        pygame.draw.rect(pantalla, (250, 245, 215), panel, border_radius=22)
+        pygame.draw.rect(pantalla, (132, 194, 99), panel, width=5, border_radius=22)
+
+        titulo = self._fuente_titulo_pausa.render("JUEGO EN PAUSA", True, (45, 112, 67))
+        pantalla.blit(
+            titulo,
+            titulo.get_rect(center=(ancho // 2, round(alto * 0.36))),
+        )
+        continuar = self._fuente_texto_pausa.render(
+            "Pulsa ESC o el icono para continuar",
+            True,
+            VERDE_OSCURO,
+        )
+        pantalla.blit(
+            continuar,
+            continuar.get_rect(center=(ancho // 2, round(alto * 0.46))),
+        )
+
+        ancho_boton = round(ancho * 0.29)
+        alto_boton = round(alto * 0.11)
+        y_boton = round(alto * 0.56)
+        self._boton_volver_menu = pygame.Rect(
+            round(ancho * 0.19),
+            y_boton,
+            ancho_boton,
+            alto_boton,
+        )
+        self._boton_reiniciar = pygame.Rect(
+            round(ancho * 0.52),
+            y_boton,
+            ancho_boton,
+            alto_boton,
+        )
+        for boton in (self._boton_volver_menu, self._boton_reiniciar):
+            pygame.draw.rect(pantalla, (37, 112, 68), boton.move(0, 4), border_radius=14)
+            pygame.draw.rect(pantalla, (75, 181, 91), boton, border_radius=14)
+
+        texto_menu = self._fuente_boton_pausa.render("MENÚ | M", True, (255, 255, 226))
+        pantalla.blit(texto_menu, texto_menu.get_rect(center=self._boton_volver_menu.center))
+        texto_reiniciar = self._fuente_boton_pausa.render(
+            "REINICIAR | R",
+            True,
+            (255, 255, 226),
+        )
+        pantalla.blit(
+            texto_reiniciar,
+            texto_reiniciar.get_rect(center=self._boton_reiniciar.center),
+        )
+
+    def _dibujar_boton_pausa(self, pantalla: pygame.Surface) -> None:
+        alto = pantalla.get_height()
+        escala = alto / 540
+        lado = max(36, round(48 * escala))
+        margen = max(10, round(14 * escala))
+        self._boton_pausa = pygame.Rect(margen, round(74 * escala), lado, lado)
+        pygame.draw.rect(
+            pantalla,
+            (47, 94, 58),
+            self._boton_pausa,
+            border_radius=max(6, round(9 * escala)),
+        )
+        pygame.draw.rect(
+            pantalla,
+            (255, 247, 211),
+            self._boton_pausa,
+            width=max(1, round(2 * escala)),
+            border_radius=max(6, round(9 * escala)),
+        )
+        centro_x, centro_y = self._boton_pausa.center
+        if self._pausado:
+            pygame.draw.polygon(
+                pantalla,
+                (255, 247, 211),
+                (
+                    (centro_x - round(5 * escala), centro_y - round(9 * escala)),
+                    (centro_x + round(9 * escala), centro_y),
+                    (centro_x - round(5 * escala), centro_y + round(9 * escala)),
+                ),
+            )
+        else:
+            ancho_barra = max(2, round(5 * escala))
+            alto_barra = round(18 * escala)
+            for desplazamiento in (-round(5 * escala), round(5 * escala)):
+                pygame.draw.rect(
+                    pantalla,
+                    (255, 247, 211),
+                    (
+                        centro_x + desplazamiento - ancho_barra // 2,
+                        centro_y - alto_barra // 2,
+                        ancho_barra,
+                        alto_barra,
+                    ),
+                    border_radius=max(1, round(2 * escala)),
+                )
+
+    def _establecer_pausa(self, pausado: bool) -> None:
+        if self._pausado == pausado:
+            return
+        self._pausado = pausado
+        if self._gestor_audio is not None:
+            if pausado:
+                self._gestor_audio.pausar()
+            else:
+                self._gestor_audio.reanudar()
+
+    def _reiniciar_desde_pausa(self) -> None:
+        if self._al_reiniciar is not None:
+            self._establecer_pausa(False)
+            self._al_reiniciar()
+
+    def _volver_al_menu_desde_pausa(self) -> None:
+        if self._al_volver_menu is not None:
+            self._establecer_pausa(False)
+            self._al_volver_menu()
+
     def _iniciar_final_si_corresponde(self) -> bool:
         plantas_cuidadas = sum(
             not planta.necesita_agua and not planta.marchita
@@ -682,7 +960,7 @@ class EscenaNivel1(EscenaBase):
         pygame.draw.rect(pantalla, (255, 247, 211), panel, border_radius=10)
         lineas = (
             "WASD / flechas: moverte     E: regar o recuperar",
-            "F: jabón potásico transforma las plagas verdes",
+            TEXTO_INSTRUCCION_JABON,
         )
         for indice, linea in enumerate(lineas):
             texto = self._fuente_instruccion.render(linea, True, VERDE_OSCURO)
@@ -701,8 +979,7 @@ class EscenaNivel1(EscenaBase):
             for planta in self._plantas
         )
         texto = self._fuente_instruccion.render(
-            f"Plantas cuidadas: {plantas_cuidadas}/{len(self._plantas)}   "
-            f"Plagas: {len(self._plagas)}",
+            f"Plantas cuidadas: {plantas_cuidadas}/{len(self._plantas)}",
             True,
             (255, 255, 226),
         )

@@ -64,3 +64,8 @@ Las pistas de música se descargaron de OpenGameArt y están publicadas bajo
 CC0: [Happy Adventure (Loop), TinyWorlds](https://opengameart.org/content/happy-adventure-loop)
 y [happy end music, Igor Gundarev](https://opengameart.org/content/happy-end-music).
 Los efectos de riego, insectos, pájaros y lluvia se sintetizaron para este juego.
+
+Las rutas de recursos se resuelven desde `src/assets` durante el desarrollo y
+desde la carpeta de extracción de PyInstaller al ejecutar un archivo `--onefile`.
+El archivo de especificación incluye `src/assets` en el directorio `assets` del
+paquete.

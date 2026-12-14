@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pygame
 
-
-def _obtener_carpeta_audio() -> Path:
-    """Localiza los recursos tanto en desarrollo como en el ejecutable PyInstaller."""
-    directorio_temporal = getattr(sys, "_MEIPASS", None)
-    if getattr(sys, "frozen", False) and directorio_temporal is not None:
-        return Path(directorio_temporal) / "assets" / "audio"
-    return Path(__file__).resolve().parent / "assets" / "audio"
+if __package__:
+    from .recursos import ruta_recurso
+else:
+    from recursos import ruta_recurso
 
 
-CARPETA_AUDIO = _obtener_carpeta_audio()
+CARPETA_AUDIO = ruta_recurso("audio")
 MUSICA_HUERTA = CARPETA_AUDIO / "musica_huerta.wav"
 MUSICA_FINAL = CARPETA_AUDIO / "musica_final.wav"
 EFECTO_RIEGO = CARPETA_AUDIO / "regar_planta.wav"
@@ -59,6 +55,16 @@ class GestorAudio:
             efecto = pygame.mixer.Sound(str(ruta_resuelta))
             self._efectos[ruta] = efecto
         efecto.play()
+
+    def pausar(self) -> None:
+        """Pausa la música y los efectos activos."""
+        pygame.mixer.music.pause()
+        pygame.mixer.pause()
+
+    def reanudar(self) -> None:
+        """Reanuda la música y los efectos pausados."""
+        pygame.mixer.music.unpause()
+        pygame.mixer.unpause()
 
     @staticmethod
     def _normalizar_ruta(ruta_archivo: str | Path) -> Path:
