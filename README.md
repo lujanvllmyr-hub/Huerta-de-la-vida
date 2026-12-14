@@ -43,8 +43,24 @@ Las plagas usan una máquina de estados: patrullan hasta detectar al jugador a
 Durante la persecución, siguen buscando plantas para atacar cuando están al alcance.
 Atacan al jugador a 50 píxeles o menos si el cooldown terminó; cada ataque crea
 una caja de ataque y activa una espera de dos segundos.
+Al transformar una plaga en mariposa se emite una ráfaga de 15 partículas desde
+el centro de su hitbox; el emisor las reutiliza desde un pool fijo de 100.
 Cuando las 30 plantas estén sanas al mismo tiempo, comenzará la celebración:
 el cielo se nublará, lloverá y los cultivos crecerán. En la pantalla final, pulsa
 **M** o el botón **Menú** para volver al menú; pulsa **R** o el botón **Reiniciar**
 para comenzar de nuevo con cero plantas cuidadas. El mensaje final recuerda que
 cuidar las plantas es cuidar la vida.
+
+## Audio
+
+La música de la huerta acompaña el menú y la partida en bucle; al completar el
+cuidado de todos los cultivos cambia a la música final y su efecto de lluvia.
+Los efectos de riego, insectos y pájaros se reproducen por separado y pueden
+superponerse. Los archivos WAV se encuentran en `src/assets/audio/`.
+Los efectos se precargan en memoria al inicializar `GestorAudio` para evitar
+cargar archivos desde disco al reproducirlos.
+
+Las pistas de música se descargaron de OpenGameArt y están publicadas bajo
+CC0: [Happy Adventure (Loop), TinyWorlds](https://opengameart.org/content/happy-adventure-loop)
+y [happy end music, Igor Gundarev](https://opengameart.org/content/happy-end-music).
+Los efectos de riego, insectos, pájaros y lluvia se sintetizaron para este juego.

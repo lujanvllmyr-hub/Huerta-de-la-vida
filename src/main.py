@@ -4,8 +4,10 @@ import pygame
 
 if __package__:
     from .escenas import crear_gestor_escenas
+    from .gestor_audio import GestorAudio
 else:
     from escenas import crear_gestor_escenas
+    from gestor_audio import GestorAudio
 
 ANCHO_PANTALLA = 960
 ALTO_PANTALLA = 540
@@ -14,10 +16,11 @@ FPS_OBJETIVO = 60
 
 def main() -> None:
     pygame.init()
+    gestor_audio = GestorAudio()
     pantalla = pygame.display.set_mode((ANCHO_PANTALLA, ALTO_PANTALLA))
     pygame.display.set_caption("Huerta de la Vida")
     reloj = pygame.time.Clock()
-    gestor_escenas = crear_gestor_escenas()
+    gestor_escenas = crear_gestor_escenas(gestor_audio)
     ejecutando = True
 
     while ejecutando:

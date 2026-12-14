@@ -10,9 +10,29 @@ import pygame
 if __package__:
     from .entidades import EntidadBase, Mariposa, Pajaro, Planta, Plaga
     from .gestor_escenas import EscenaBase, GestorEscenas
+    from .gestor_audio import (
+        EFECTO_INSECTOS,
+        EFECTO_LLUVIA,
+        EFECTO_PAJAROS,
+        EFECTO_RIEGO,
+        MUSICA_FINAL,
+        MUSICA_HUERTA,
+        GestorAudio,
+    )
+    from .particulas import EmisorParticulas
 else:
     from entidades import EntidadBase, Mariposa, Pajaro, Planta, Plaga
     from gestor_escenas import EscenaBase, GestorEscenas
+    from gestor_audio import (
+        EFECTO_INSECTOS,
+        EFECTO_LLUVIA,
+        EFECTO_PAJAROS,
+        EFECTO_RIEGO,
+        MUSICA_FINAL,
+        MUSICA_HUERTA,
+        GestorAudio,
+    )
+    from particulas import EmisorParticulas
 
 ESTADO_MENU = "menu"
 ESTADO_NIVEL_1 = "nivel_1"
@@ -160,17 +180,21 @@ class EscenaNivel1(EscenaBase):
         self,
         al_volver_menu: Callable[[], None] | None = None,
         al_reiniciar: Callable[[], None] | None = None,
+        gestor_audio: GestorAudio | None = None,
     ) -> None:
         self._al_volver_menu = al_volver_menu
         self._al_reiniciar = al_reiniciar
+        self._gestor_audio = gestor_audio
         self._fuente_instruccion = pygame.font.Font(None, 20)
         self._fuente_titulo_final = pygame.font.Font(None, 54)
         self._fuente_texto_final = pygame.font.Font(None, 28)
         self._fuente_boton_final = pygame.font.Font(None, 30)
+        self._emisor_particulas = EmisorParticulas()
         self.reiniciar()
 
     def reiniciar(self) -> None:
         """Restablece el estado para que una nueva partida empiece desde cero."""
+        self._emisor_particulas.limpiar()
         self._jugador = _Jugador(
             round(960 * 0.27 - self.ANCHO_JUGADOR / 2),
             540 - self.ALTO_JUGADOR - self.MARGEN_SUELO,
@@ -192,6 +216,7 @@ class EscenaNivel1(EscenaBase):
         self._indice_planta_regando: int | None = None
         self._tiempo_riego = 0.0
         self._tiempo_creacion_plaga = 4.0
+        self._tiempo_efecto_pajaros = 0.0
         self._tiempo_efecto_jabon = 0.0
         self._recarga_jabon = 0.0
         self._tiempo_transicion_final: float | None = None
@@ -246,6 +271,7 @@ class EscenaNivel1(EscenaBase):
                     self._usar_jabon_potasico()
 
     def actualizar(self, dt: float) -> None:
+        self._emisor_particulas.actualizar(dt)
         if self._tiempo_transicion_final is not None:
             self._tiempo_transicion_final = min(
                 self.DURACION_TRANSICION_FINAL,
@@ -261,6 +287,11 @@ class EscenaNivel1(EscenaBase):
             return
 
         self._jugador.actualizar(dt, limites=self.limites_pantalla)
+        self._tiempo_efecto_pajaros += dt
+        if self._tiempo_efecto_pajaros >= 10.0:
+            if self._gestor_audio is not None:
+                self._gestor_audio.reproducir_efecto(EFECTO_PAJAROS)
+            self._tiempo_efecto_pajaros = 0.0
         self._tiempo_efecto_jabon = max(0.0, self._tiempo_efecto_jabon - dt)
         self._recarga_jabon = max(0.0, self._recarga_jabon - dt)
         self._tiempo_mensaje = max(0.0, self._tiempo_mensaje - dt)
@@ -270,6 +301,8 @@ class EscenaNivel1(EscenaBase):
             if self._tiempo_riego >= self.DURACION_RIEGO:
                 planta = self._plantas[self._indice_planta_regando]
                 planta.regar()
+                if self._gestor_audio is not None:
+                    self._gestor_audio.reproducir_efecto(EFECTO_RIEGO)
                 self._mostrar_mensaje(
                     "¡Muy bien! El agua ayuda a las plantas a recuperarse."
                 )
@@ -386,6 +419,7 @@ class EscenaNivel1(EscenaBase):
             objetivo_riego,
         )
         self._dibujar_efecto_jabon(pantalla, alto)
+        self._emisor_particulas.dibujar(pantalla)
         self._dibujar_lluvia_final(pantalla, ancho, alto)
         if self._final_completado:
             self._dibujar_pantalla_final(pantalla)
@@ -617,6 +651,9 @@ class EscenaNivel1(EscenaBase):
         self._crecimiento_final = 0.0
         self._plagas.clear()
         self._indice_planta_regando = None
+        if self._gestor_audio is not None:
+            self._gestor_audio.reproducir_musica(MUSICA_FINAL)
+            self._gestor_audio.reproducir_efecto(EFECTO_LLUVIA)
         self._mostrar_mensaje("¡Cuidaste todas las plantas! Mira cómo crece la huerta.")
         return True
 
@@ -692,6 +729,8 @@ class EscenaNivel1(EscenaBase):
         )
         x, y = entradas[turno]
         self._plagas.append(Plaga(x, y, velocidad=38.0 + turno * 3))
+        if self._gestor_audio is not None:
+            self._gestor_audio.reproducir_efecto(EFECTO_INSECTOS)
 
     def _dibujar_mariposas(self, pantalla: pygame.Surface, alto: int) -> None:
         escala = alto / 540
@@ -984,6 +1023,8 @@ class EscenaNivel1(EscenaBase):
             return False
 
         for plaga in cercanas:
+            centro_x, centro_y = plaga.hitbox.center
+            self._emisor_particulas.emitir(centro_x, centro_y, cantidad=15)
             self._mariposas.append(
                 Mariposa(
                     plaga.posicion.x,
@@ -1398,19 +1439,29 @@ class EscenaNivel1(EscenaBase):
         return pygame.Vector2(x - punto_x, y - punto_y).length()
 
 
-def crear_gestor_escenas() -> GestorEscenas:
+def crear_gestor_escenas(gestor_audio: GestorAudio | None = None) -> GestorEscenas:
     """Construye el gestor con el menú y el primer nivel registrados."""
     gestor = GestorEscenas()
 
+    def volver_al_menu() -> None:
+        if gestor_audio is not None:
+            gestor_audio.reproducir_musica(MUSICA_HUERTA)
+        gestor.cambiar_escena(ESTADO_MENU)
+
     def comenzar_nueva_partida() -> None:
         nivel.reiniciar()
+        if gestor_audio is not None:
+            gestor_audio.reproducir_musica(MUSICA_HUERTA)
         gestor.cambiar_escena(ESTADO_NIVEL_1)
 
     nivel = EscenaNivel1(
-        lambda: gestor.cambiar_escena(ESTADO_MENU),
+        volver_al_menu,
         comenzar_nueva_partida,
+        gestor_audio,
     )
     gestor.agregar_escena(ESTADO_MENU, EscenaMenu(comenzar_nueva_partida))
     gestor.agregar_escena(ESTADO_NIVEL_1, nivel)
     gestor.cambiar_escena(ESTADO_MENU)
+    if gestor_audio is not None:
+        gestor_audio.reproducir_musica(MUSICA_HUERTA)
     return gestor
