@@ -25,6 +25,8 @@ En VS Code, también puedes elegir **Terminal > Run Task... > Iniciar Huerta de 
 
 ## Controles
 
+El menú de inicio también muestra las instrucciones y el objetivo de la partida.
+
 - **Enter**: comenzar desde el menú.
 - **Flechas** o **W, A, S, D**: mover al jardinero.
 - **E**: regar la planta seca o recuperar la planta marchita más cercana.
@@ -51,12 +53,15 @@ el cielo se nublará, lloverá y los cultivos crecerán. En la pantalla final, p
 para comenzar de nuevo con cero plantas cuidadas. El mensaje final recuerda que
 cuidar las plantas es cuidar la vida.
 
+Al completar un riego, transformar plagas en mariposas y activar la lluvia final,
+aparece una enseñanza destacada sobre la luz solar, la protección del huerto y la lluvia.
+
 ## Audio
 
 La música de la huerta acompaña el menú y la partida en bucle; al completar el
-cuidado de todos los cultivos cambia a la música final y su efecto de lluvia.
-Los efectos de riego, insectos y pájaros se reproducen por separado y pueden
-superponerse. Los archivos WAV se encuentran en `src/assets/audio/`.
+cuidado de todos los cultivos cambia a la nueva melodía festiva, acompañada por
+truenos y lluvia. Los efectos de riego, insectos y pájaros se reproducen por
+separado y pueden superponerse. Los archivos WAV se encuentran en `src/assets/audio/`.
 Los efectos se precargan en memoria al inicializar `GestorAudio` para evitar
 cargar archivos desde disco al reproducirlos.
 

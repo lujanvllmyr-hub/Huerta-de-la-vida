@@ -15,6 +15,7 @@ if __package__:
         EFECTO_LLUVIA,
         EFECTO_PAJAROS,
         EFECTO_RIEGO,
+        EFECTO_TRUENOS,
         MUSICA_FINAL,
         MUSICA_HUERTA,
         GestorAudio,
@@ -28,6 +29,7 @@ else:
         EFECTO_LLUVIA,
         EFECTO_PAJAROS,
         EFECTO_RIEGO,
+        EFECTO_TRUENOS,
         MUSICA_FINAL,
         MUSICA_HUERTA,
         GestorAudio,
@@ -80,6 +82,8 @@ class EscenaMenu(EscenaBase):
         self._al_comenzar = al_comenzar
         self._fuente_titulo = pygame.font.Font(None, 68)
         self._fuente_subtitulo = pygame.font.Font(None, 28)
+        self._fuente_titulo_instrucciones = pygame.font.Font(None, 27)
+        self._fuente_instrucciones = pygame.font.Font(None, 22)
         self._ancho = 960
         self._alto = 540
         self._boton_iniciar = pygame.Rect(355, 367, 250, 65)
@@ -106,16 +110,16 @@ class EscenaMenu(EscenaBase):
         self._dibujar_espantapajaros(pantalla)
         self._dibujar_flores(pantalla)
 
-        titulo = self._fuente_titulo.render("HUERTA DE LA VIDA", True, VERDE_OSCURO)
-        pantalla.blit(titulo, titulo.get_rect(center=(self._ancho // 2, int(self._alto * 0.16))))
+        self._dibujar_titulo(pantalla)
         subtitulo = self._fuente_subtitulo.render(
             "¡Cada pequeño cuidado hace crecer un gran jardín!", True, VERDE_OSCURO
         )
         pantalla.blit(subtitulo, subtitulo.get_rect(center=(self._ancho // 2, int(self._alto * 0.25))))
+        self._dibujar_instrucciones(pantalla)
 
         boton = self._boton_iniciar = pygame.Rect(
             int(self._ancho * 0.37),
-            int(self._alto * 0.47),
+            int(self._alto * 0.69),
             int(self._ancho * 0.26),
             int(self._alto * 0.12),
         )
@@ -124,6 +128,68 @@ class EscenaMenu(EscenaBase):
         pygame.draw.rect(pantalla, (197, 241, 131), boton, 4, border_radius=16)
         iniciar = self._fuente_subtitulo.render("JUGAR  |  ENTER", True, (255, 255, 226))
         pantalla.blit(iniciar, iniciar.get_rect(center=boton.center))
+
+    def _dibujar_titulo(self, pantalla: pygame.Surface) -> None:
+        escala = self._alto / 540
+        desplazamiento_y = round(sin(self._tiempo_animacion * 2.4) * 4 * escala)
+        titulo_izquierdo = self._fuente_titulo.render("HUERTA", True, (43, 151, 77))
+        titulo_derecho = self._fuente_titulo.render(" DE LA VIDA", True, (239, 133, 48))
+        ancho_titulo = titulo_izquierdo.get_width() + titulo_derecho.get_width()
+        inicio_x = (self._ancho - ancho_titulo) // 2
+        centro_y = int(self._alto * 0.15) + desplazamiento_y
+
+        sombra_izquierda = self._fuente_titulo.render("HUERTA", True, (58, 103, 56))
+        sombra_derecha = self._fuente_titulo.render(" DE LA VIDA", True, (58, 103, 56))
+        pantalla.blit(sombra_izquierda, (inicio_x + 2, centro_y - titulo_izquierdo.get_height() // 2 + 3))
+        pantalla.blit(
+            sombra_derecha,
+            (inicio_x + titulo_izquierdo.get_width() + 2, centro_y - titulo_derecho.get_height() // 2 + 3),
+        )
+        pantalla.blit(
+            titulo_izquierdo,
+            (inicio_x, centro_y - titulo_izquierdo.get_height() // 2),
+        )
+        pantalla.blit(
+            titulo_derecho,
+            (inicio_x + titulo_izquierdo.get_width(), centro_y - titulo_derecho.get_height() // 2),
+        )
+
+    def _dibujar_instrucciones(self, pantalla: pygame.Surface) -> None:
+        ancho_panel = min(round(self._ancho * 0.76), 720)
+        alto_panel = round(self._alto * 0.30)
+        panel = pygame.Rect(
+            (self._ancho - ancho_panel) // 2,
+            round(self._alto * 0.31),
+            ancho_panel,
+            alto_panel,
+        )
+        pygame.draw.rect(pantalla, (47, 94, 58), panel.move(0, 5), border_radius=18)
+        pygame.draw.rect(pantalla, (255, 248, 218), panel, border_radius=18)
+        pygame.draw.rect(pantalla, (244, 173, 73), panel, 4, border_radius=18)
+
+        encabezado = self._fuente_titulo_instrucciones.render(
+            "¿CÓMO JUGAR?", True, (39, 130, 73)
+        )
+        pantalla.blit(encabezado, encabezado.get_rect(midtop=(panel.centerx, panel.y + 10)))
+        lineas = (
+            "WASD / flechas: moverte     E: regar o recuperar plantas",
+            TEXTO_INSTRUCCION_JABON,
+        )
+        for indice, linea in enumerate(lineas):
+            texto = self._fuente_instrucciones.render(linea, True, VERDE_OSCURO)
+            pantalla.blit(
+                texto,
+                texto.get_rect(center=(panel.centerx, panel.y + 57 + indice * 25)),
+            )
+        objetivo = self._fuente_instrucciones.render(
+            "Objetivo: cuida todas las plantas de la huerta.",
+            True,
+            (177, 91, 39),
+        )
+        pantalla.blit(
+            objetivo,
+            objetivo.get_rect(center=(panel.centerx, panel.bottom - 17)),
+        )
 
     def _dibujar_follaje(self, pantalla: pygame.Surface) -> None:
         tamano = max(8, self._alto // 35)
@@ -262,6 +328,8 @@ class EscenaNivel1(EscenaBase):
         self._al_reiniciar = al_reiniciar
         self._gestor_audio = gestor_audio
         self._fuente_instruccion = pygame.font.Font(None, 20)
+        self._fuente_ensenanza = pygame.font.Font(None, 28)
+        self._fuente_ensenanza.set_bold(True)
         self._fuente_titulo_final = pygame.font.Font(None, 54)
         self._fuente_texto_final = pygame.font.Font(None, 28)
         self._fuente_boton_final = pygame.font.Font(None, 30)
@@ -302,6 +370,7 @@ class EscenaNivel1(EscenaBase):
         self._crecimiento_final = 0.0
         self._final_completado = False
         self._mensaje = "Cuida la huerta: riega y protege cada planta."
+        self._mensaje_ensenanza = False
         self._tiempo_mensaje = 3.0
         self._pausado = False
         self._ancho_pantalla = 960
@@ -423,7 +492,8 @@ class EscenaNivel1(EscenaBase):
                 if self._gestor_audio is not None:
                     self._gestor_audio.reproducir_efecto(EFECTO_RIEGO)
                 self._mostrar_mensaje(
-                    "¡Muy bien! El agua ayuda a las plantas a recuperarse."
+                    "¡La luz solar es fundamental para el crecimiento de las plantas!",
+                    ensenanza=True,
                 )
                 self._indice_planta_regando = None
                 self._tiempo_riego = 0.0
@@ -515,7 +585,6 @@ class EscenaNivel1(EscenaBase):
             int(alto * 0.07),
         )
         self._dibujar_cielo_nublado(pantalla, ancho, alto)
-        self._dibujar_instruccion(pantalla)
         pygame.draw.rect(
             pantalla,
             (104, 173, 86),
@@ -931,8 +1000,12 @@ class EscenaNivel1(EscenaBase):
         self._indice_planta_regando = None
         if self._gestor_audio is not None:
             self._gestor_audio.reproducir_musica(MUSICA_FINAL)
+            self._gestor_audio.reproducir_efecto(EFECTO_TRUENOS)
             self._gestor_audio.reproducir_efecto(EFECTO_LLUVIA)
-        self._mostrar_mensaje("¡Cuidaste todas las plantas! Mira cómo crece la huerta.")
+        self._mostrar_mensaje(
+            "¡La lluvia es una bendición para el cultivo!",
+            ensenanza=True,
+        )
         return True
 
     def _dibujar_arbusto(
@@ -954,25 +1027,48 @@ class EscenaNivel1(EscenaBase):
         for dx in (tamano, tamano * 3):
             pygame.draw.rect(pantalla, (203, 223, 104), (x + dx, y + tamano // 2, tamano // 2, tamano // 2))
 
-    def _dibujar_instruccion(self, pantalla: pygame.Surface) -> None:
-        panel = pygame.Rect(12, 10, 455, 56)
-        pygame.draw.rect(pantalla, (47, 94, 58), panel.move(0, 3), border_radius=10)
-        pygame.draw.rect(pantalla, (255, 247, 211), panel, border_radius=10)
-        lineas = (
-            "WASD / flechas: moverte     E: regar o recuperar",
-            TEXTO_INSTRUCCION_JABON,
-        )
-        for indice, linea in enumerate(lineas):
-            texto = self._fuente_instruccion.render(linea, True, VERDE_OSCURO)
-            pantalla.blit(texto, (panel.x + 12, panel.y + 8 + indice * 23))
-
     def _dibujar_estado_huerta(self, pantalla: pygame.Surface) -> None:
         if self._tiempo_mensaje > 0:
-            mensaje = self._fuente_instruccion.render(self._mensaje, True, (255, 255, 226))
-            placa = mensaje.get_rect(midbottom=(pantalla.get_width() // 2, pantalla.get_height() - 12))
-            placa.inflate_ip(22, 14)
-            pygame.draw.rect(pantalla, (48, 96, 59), placa, border_radius=9)
-            pantalla.blit(mensaje, mensaje.get_rect(center=placa.center))
+            if self._mensaje_ensenanza:
+                mensaje = self._fuente_ensenanza.render(
+                    self._mensaje,
+                    True,
+                    (49, 103, 53),
+                )
+                placa = mensaje.get_rect(
+                    midtop=(
+                        pantalla.get_width() // 2,
+                        max(78, round(pantalla.get_height() * 0.12)) + 12,
+                    )
+                )
+                placa.inflate_ip(36, 24)
+                pygame.draw.rect(
+                    pantalla,
+                    (47, 94, 58),
+                    placa.move(0, 5),
+                    border_radius=14,
+                )
+                pygame.draw.rect(pantalla, (255, 245, 180), placa, border_radius=14)
+                pygame.draw.rect(
+                    pantalla,
+                    (246, 165, 55),
+                    placa,
+                    width=4,
+                    border_radius=14,
+                )
+                pantalla.blit(mensaje, mensaje.get_rect(center=placa.center))
+            else:
+                mensaje = self._fuente_instruccion.render(
+                    self._mensaje,
+                    True,
+                    (255, 255, 226),
+                )
+                placa = mensaje.get_rect(
+                    midbottom=(pantalla.get_width() // 2, pantalla.get_height() - 12)
+                )
+                placa.inflate_ip(22, 14)
+                pygame.draw.rect(pantalla, (48, 96, 59), placa, border_radius=9)
+                pantalla.blit(mensaje, mensaje.get_rect(center=placa.center))
 
         plantas_cuidadas = sum(
             not planta.necesita_agua and not planta.marchita
@@ -991,8 +1087,9 @@ class EscenaNivel1(EscenaBase):
         placa_spray = indicador.get_rect(topright=(pantalla.get_width() - 14, 44))
         pantalla.blit(indicador, placa_spray)
 
-    def _mostrar_mensaje(self, mensaje: str) -> None:
+    def _mostrar_mensaje(self, mensaje: str, *, ensenanza: bool = False) -> None:
         self._mensaje = mensaje
+        self._mensaje_ensenanza = ensenanza
         self._tiempo_mensaje = 2.8
 
     def _crear_plaga(self) -> None:
@@ -1310,9 +1407,9 @@ class EscenaNivel1(EscenaBase):
                 )
             )
             self._plagas.remove(plaga)
-        cantidad = len(cercanas)
         self._mostrar_mensaje(
-            f"¡Genial! {cantidad} plaga(s) se transformaron en mariposas."
+            "¡Alejar las plagas de nuestro huerto para nuestra tranquilidad!",
+            ensenanza=True,
         )
         return True
 
