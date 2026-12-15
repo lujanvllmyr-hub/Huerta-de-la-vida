@@ -5,9 +5,11 @@ import pygame
 if __package__:
     from .escenas import crear_gestor_escenas
     from .gestor_audio import GestorAudio
+    from .recursos import ruta_recurso
 else:
     from escenas import crear_gestor_escenas
     from gestor_audio import GestorAudio
+    from recursos import ruta_recurso
 
 ANCHO_PANTALLA = 960
 ALTO_PANTALLA = 540
@@ -19,6 +21,7 @@ def main() -> None:
     gestor_audio = GestorAudio()
     pantalla = pygame.display.set_mode((ANCHO_PANTALLA, ALTO_PANTALLA))
     pygame.display.set_caption("Huerta de la Vida")
+    pygame.display.set_icon(pygame.image.load(str(ruta_recurso("icono.png"))))
     reloj = pygame.time.Clock()
     gestor_escenas = crear_gestor_escenas(gestor_audio)
     ejecutando = True
